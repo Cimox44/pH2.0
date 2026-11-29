@@ -12,7 +12,7 @@ Funziona offline (service worker) ed è installabile su Android come app.
 - La versione installata è visibile nell'intestazione, in fondo a ogni pagina e nella scheda **Test**.
 
 ## Validazione
-- Tab **Test** nell'app: 35 casi di riferimento eseguiti dal vivo sul motore.
+- Tab **Test** nell'app: 36 casi di riferimento eseguiti dal vivo sul motore.
 - (Test da terminale opzionale: `node -e "console.log(require('./ega-engine.js').runValidation().every(r=>r.pass))"`)
 
 ## File (11, tutti nella radice, nessuna sottocartella)
@@ -30,6 +30,12 @@ Funziona offline (service worker) ed è installabile su Android come app.
 Il prefisso `ega-` evita che Android rinomini i file (es. `app-1.js`) quando nella cartella Download esistono file omonimi di altre app.
 
 ## Changelog
+- **v1.4.1 (revisione trimestrale, 29/11/2026)**: nessun errore di calcolo trovato (36/36 casi, 170 verifiche; test indipendenti in Node e Playwright 390×844 superati)
+  - *Disturbo primario*: nuova nota quando la variabile "di compenso" è nel range ma dall'altra parte di 40/24 (es. pH 7,49, PaCO₂ 39,6, HCO₃⁻ 30,1): l'app spiega che non c'è componente respiratoria (o metabolica) primaria e che gli algoritmi basati sul solo confronto con 40 o 24 la segnalerebbero erroneamente. Nuovo caso di regressione C36 (EGA reale).
+  - *NaHCO₃*: metanalisi IPD BICAR-ICU + BICARICU-2 (Fosset, Crit Care 2026): mortalità a 90 gg invariata, meno KRT (NNT ≈ 6), possibile beneficio solo con pH ≤ 7,10 (sottogruppo esplorativo), più ipernatriemia; aggiunta nella scheda disturbi, nella nota terapia e nell'azione prioritaria (con monitoraggio di Na⁺, K⁺, Ca²⁺).
+  - *DKA euglicemica*: chetonuria negativa non esclude l'eDKA, usare β-OHB su sangue (Park, Anesth Pain Med 2026).
+  - *Stewart/Story*: nota sull'errore dipendente dal pH del riferimento Na–Cl = 38 (Krbec, BJA 2026; correzione non ancora validata → formula invariata).
+  - *Riferimenti*: 4 nuovi con DOI (Fosset 2026, Bennett 2026 – validità prognostica di S/F con la Global Definition, Krbec 2026, Park 2026).
 - **v1.4.0 (18/11/2026)**: diagnosi differenziale e disturbo misto
   - *Nuova sezione "EGA precedente e anamnesi"*: PaCO₂ e HCO₃⁻ precedenti (anche in kPa), ore trascorse, BPCO / OHS-OSAS / neuromuscolare / NIV-O₂ domiciliari.
   - *Scheda 3b "Acuta o cronica?"*: (1) con EGA precedente → acuta, cronica, **acuta su cronica**, subacuta, riduzione acuta in ipercapnico cronico, **alcalosi metabolica post-ipercapnica**, nuova componente metabolica (HCO₃⁻ atteso = basale + 0,1/0,35 × ΔPaCO₂; 0,2/0,4 per le riduzioni); (2) senza EGA precedente → concordanza di HCO₃⁻, pH e SBE (0 = acuta, 1 = cronica) con **affidabilità** calcolata dalla separazione tra gli attesi (bassa < 2 mmol/L, cioè ΔPaCO₂ < 8 mmHg) e dai fattori confondenti (Cl⁻ corretto alterato, albumina < 3, disturbo metabolico, campione venoso); (3) l'anamnesi orienta solo quando gli indici non bastano ("probabilmente cronica"). L'app dichiara "non distinguibile" invece di forzare la diagnosi.

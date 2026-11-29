@@ -1,6 +1,6 @@
 /*!
  * EGA Analyzer — motore di calcolo acido-base / ventilatorio / ossigenazione
- * Versione 1.4.0 (2026-11, diagnosi differenziale acuta/cronica e disturbo misto multi-metodo) — Cimox44
+ * Versione 1.4.1 (2026-11, revisione trimestrale: nota sulla soglia PaCO₂ 40 / HCO₃⁻ 24, aggiornamento NaHCO₃) — Cimox44
  * Modulo UMD: usabile nel browser (window.EGA) e in Node (require).
  * Unità interne: mmHg, mmol/L (= mEq/L per ioni monovalenti), albumina g/dL,
  * glucosio mg/dL, BUN mg/dL, Hb g/dL, FiO2 frazione (0.21–1.0).
@@ -11,7 +11,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const VERSION = '1.4.0';
+  const VERSION = '1.4.1';
   const CONTENT_DATE = 'novembre 2026';
 
   // ---- Valori di riferimento (adulto, sangue arterioso, 37 °C) ----
@@ -215,6 +215,12 @@
         else { primary = abn; primaryNote = 'pH = 7.40 con PaCO₂ e HCO₃⁻ alterati in senso opposto: impossibile stabilire quale sia primario → disturbo misto.'; }
       }
     }
+    // v1.4.1: variabile "dall'altra parte" di 40 / 24 ma nel range → nessuna componente primaria
+    // (gli algoritmi che confrontano PaCO₂ solo con 40 o HCO₃⁻ solo con 24 la classificano erroneamente come primaria)
+    if (primary.length === 1 && !pco2Hi && !pco2Lo && (primary[0] === 'MA' || primary[0] === 'MAlk') && ((phStatus === 'alcalemia' && pco2 < REF.PaCO2n) || (phStatus === 'acidemia' && pco2 > REF.PaCO2n)))
+      primaryNote = (primaryNote ? primaryNote + ' ' : '') + `PaCO₂ ${r(pco2, 1)} mmHg nel range 35–45: nessuna componente respiratoria primaria. Gli algoritmi che confrontano la PaCO₂ solo con 40 indicherebbero erroneamente ${phStatus === 'alcalemia' ? 'un\'alcalosi' : 'un\'acidosi'} respiratoria: lo scostamento di PaCO₂ (${r((pco2 - 40) / 40 * 100, 0)}%) è trascurabile rispetto a quello di HCO₃⁻ (${r((hco3 - 24) / 24 * 100, 0) > 0 ? '+' : ''}${r((hco3 - 24) / 24 * 100, 0)}%).`;
+    if (primary.length === 1 && !hco3Hi && !hco3Lo && (primary[0] === 'RA' || primary[0] === 'RAlk') && ((phStatus === 'acidemia' && hco3 < REF.HCO3n) || (phStatus === 'alcalemia' && hco3 > REF.HCO3n)))
+      primaryNote = (primaryNote ? primaryNote + ' ' : '') + `HCO₃⁻ ${r(hco3, 1)} mmol/L nel range 22–26: nessuna componente metabolica primaria (un confronto con il solo valore 24 la indicherebbe erroneamente); valutare comunque SBE e gap anionico.`;
     out.primary = primary;
     out.mixedPrimary = primary.length > 1;
 
@@ -660,7 +666,7 @@
       out.therapy = {
         target, deficit: r(def, 0), deficitBE: r(defBE, 0),
         ml84: r(def, 0), ml14: r(def / 0.1667, 0), half: r(def / 2, 0),
-        note: 'NaHCO₃ 8.4% = 1 mEq/mL; 4.2% = 0.5 mEq/mL; 1.4% = 0.167 mEq/mL. Somministrare metà del deficit e rivalutare con EGA. Evidenze: acidemia metabolica grave (pH ≤ 7.20) con AKI KDIGO 2–3 → BICARICU-2 (JAMA 2025): nessuna riduzione della mortalità a 90 giorni, meno KRT (35% vs 50%), bilancio idrico più positivo; SSC 2026: suggerito nello shock settico con pH ≤ 7.20 e AKI stadio 2–3 (certezza molto bassa), sconsigliato per migliorare l\'emodinamica nell\'acidemia lattica da ipoperfusione; SODa-BIC (NEJM 2026, shock con vasopressori, pH < 7.30): nessuna riduzione di MAKE30 né di mortalità → non usare di routine nell\'acidosi metabolica moderata dello shock. DKA: solo se pH < 7.0 (consenso ADA/EASD 2024). Indicazioni consolidate: NAGMA con perdita di HCO₃⁻, iperkaliemia, intossicazioni (TCA, salicilati). Richiede capacità di eliminare la CO₂ prodotta (↑VE): rischio di acidosi intracellulare paradossa, ipernatriemia, sovraccarico, ↓Ca²⁺ ionizzato, ipokaliemia.'
+        note: 'NaHCO₃ 8.4% = 1 mEq/mL; 4.2% = 0.5 mEq/mL; 1.4% = 0.167 mEq/mL. Somministrare metà del deficit e rivalutare con EGA. Evidenze: acidemia metabolica grave (pH ≤ 7.20) con AKI KDIGO 2–3 → BICARICU-2 (JAMA 2025): nessuna riduzione della mortalità a 90 giorni, meno KRT (35% vs 50%), bilancio idrico più positivo; SSC 2026: suggerito nello shock settico con pH ≤ 7.20 e AKI stadio 2–3 (certezza molto bassa), sconsigliato per migliorare l\'emodinamica nell\'acidemia lattica da ipoperfusione; SODa-BIC (NEJM 2026, shock con vasopressori, pH < 7.30): nessuna riduzione di MAKE30 né di mortalità → non usare di routine nell\'acidosi metabolica moderata dello shock. Metanalisi IPD BICAR-ICU + BICARICU-2 (Crit Care 2026; 1016 pazienti, pH ≤ 7.20): mortalità a 90 gg invariata (RR 0,96), meno KRT (35% vs 51%, NNT ≈ 6), possibile beneficio sulla mortalità solo con pH ≤ 7.10 (RR 0,80, analisi di sottogruppo esplorativa: ipotesi, non indicazione), Na⁺ > 150 più frequente (10% vs 4%). DKA: solo se pH < 7.0 (consenso ADA/EASD 2024). Indicazioni consolidate: NAGMA con perdita di HCO₃⁻, iperkaliemia, intossicazioni (TCA, salicilati). Richiede capacità di eliminare la CO₂ prodotta (↑VE): rischio di acidosi intracellulare paradossa, ipernatriemia, sovraccarico, ↓Ca²⁺ ionizzato, ipokaliemia.'
       };
     }
 
@@ -802,7 +808,7 @@
     }
 
     // Azioni sintetiche prioritarie
-    if (pH < 7.20) out.actions.push('Acidemia grave: ricerca e trattamento immediato della causa; valutare supporto ventilatorio/emodinamico; considerare NaHCO₃ se pH ≤ 7.20 con AKI KDIGO 2–3 (riduce il ricorso alla KRT, non la mortalità — BICARICU-2; SSC 2026) o perdita di bicarbonato; non di routine nell\'acidosi moderata dello shock (SODa-BIC 2026).');
+    if (pH < 7.20) out.actions.push('Acidemia grave: ricerca e trattamento immediato della causa; valutare supporto ventilatorio/emodinamico; considerare NaHCO₃ se pH ≤ 7.20 con AKI KDIGO 2–3 (riduce il ricorso alla KRT, non la mortalità — BICARICU-2; SSC 2026) o perdita di bicarbonato (metanalisi IPD 2026: possibile beneficio sulla mortalità solo con pH ≤ 7.10, dato esplorativo); non di routine nell\'acidosi moderata dello shock (SODa-BIC 2026). Monitorare Na⁺, K⁺ e Ca²⁺ ionizzato.');
     if (pH > 7.55) out.actions.push('Alcalemia grave: rischio di aritmie, convulsioni, ↓Ca²⁺ ionizzato, ↓K⁺; correggere causa ed elettroliti, ridurre ventilazione minuto se iatrogena.');
     if (pco2 > 60 && pH < 7.25) out.actions.push('Ipercapnia con acidemia: valutare NIV/ventilazione invasiva o ottimizzazione dei parametri (↑FR/VT entro i limiti protettivi).');
     if (has(I.k) && I.k < 3.0) out.actions.push('Ipokaliemia significativa: correggere prima/durante la correzione dell\'acidosi (l\'alcalinizzazione abbassa ulteriormente il K⁺).');
@@ -890,7 +896,10 @@
     { id: 'C34', name: 'Acidosi respiratoria con ΔPaCO₂ ampia: concordanza degli indici affidabile', input: { pH: 7.30, pco2: 70, hco3: 33.7 },
       expect: { primary: ['RA'], acuity: 'cronica', scoreRel: 'alta', mixedLevel: 'semplice' } },
     { id: 'C35', name: 'Arresto cardiaco: misto confermato da più metodi', input: { pH: 7.09, pco2: 50, hco3: 15, na: 140, cl: 100, lac: 9 },
-      expect: { mixedLevel: 'confermato' } }
+      expect: { mixedLevel: 'confermato' } },
+    // --- Regressione v1.4.1: PaCO₂ 39,6 (< 40 ma nel range) con alcalemia → non è alcalosi respiratoria ---
+    { id: 'C36', name: 'Alcalosi metabolica ipocloremica con PaCO₂ 39,6 (EGA reale: non è alcalosi respiratoria)', input: { pH: 7.49, pco2: 39.6, hco3: 30.1, be: 6.8, na: 141, k: 3.7, cl: 98, ica: 1.14, glu: 128, lac: 1.0, useK: true },
+      expect: { primary: ['MAlk'], compVerdict: 'appropriato', disorders: ['MAlk'], absent: 'RAlk', ag: 16.6, agStatus: 'ai limiti superiori', noteRe: 'nessuna componente respiratoria primaria', mixedLevel: 'semplice' } }
   ];
 
   function close(a, b, tol) { return a != null && Math.abs(a - b) <= tol; }
@@ -949,6 +958,7 @@
       if (e.dxRe) push('Diagnosi ~ ' + e.dxRe, new RegExp(e.dxRe).test(res.diagnosis), res.diagnosis);
       if (e.scoreRel) push('Affidabilità indici = ' + e.scoreRel, res.chron && res.chron.score && res.chron.score.reliability === e.scoreRel, res.chron && res.chron.score && res.chron.score.reliability);
       if (e.mixedLevel) push('Verifica disturbo misto = ' + e.mixedLevel, res.mixed && res.mixed.level === e.mixedLevel, res.mixed && res.mixed.level);
+      if (e.noteRe) push('Nota disturbo primario ~ ' + e.noteRe, new RegExp(e.noteRe).test(res.primaryNote || ''), res.primaryNote);
       if (e.stewartNaClNeg) push('Effetto Na–Cl negativo (Stewart)', res.stewart && res.stewart.beNaCl < 0, res.stewart && res.stewart.beNaCl);
       results.push({ id: c.id, name: c.name, pass: checks.every(x => x.pass), checks, diagnosis: res.diagnosis });
     }
